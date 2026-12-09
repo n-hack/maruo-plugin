@@ -1,1 +1,2 @@
-/server.js
+*.bun-build
+node_modules/
