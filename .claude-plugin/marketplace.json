@@ -1,0 +1,16 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "maruo-plugins",
+  "description": "まるお式AIエージェント",
+  "owner": {
+    "name": "まるお塾"
+  },
+  "plugins": [
+    {
+      "name": "maruo-plugin",
+      "description": "まるおプラグイン（まるお式AIエージェントの Discord 連携・スキルつき）",
+      "source": "./",
+      "category": "messaging"
+    }
+  ]
+}

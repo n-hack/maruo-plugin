@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "maruo-plugin": {
+      "command": "bun",
+      "args": [
+        "run",
+        "${CLAUDE_PLUGIN_ROOT}/server.ts"
+      ]
+    },
+    "maruo-buzz": {
+      "type": "http",
+      "url": "https://maruo-buzz-mcp.sam-254.workers.dev"
+    }
+  }
+}
