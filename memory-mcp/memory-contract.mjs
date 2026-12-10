@@ -145,7 +145,7 @@ export function judgeGetResponse(probe, expectedBotId) {
     return { state: NG, note: "認証情報の形式が想定と違います" };
   }
   if (s === 403) {
-    return { state: UNKNOWN, note: "権限が確認できませんでした" };
+    return { state: UNKNOWN, note: "HTTP 403 だけでは権限を確認できない理由が分からず、利用可否を決められない" };
   }
   if (s !== 200) {
     return { state: UNKNOWN, note: `想定外の HTTP ${s}（形が分からない）` };
@@ -158,7 +158,7 @@ export function judgeGetResponse(probe, expectedBotId) {
     return { state: UNKNOWN, note: "応答の形式が想定と違います" };
   }
   if (!Object.hasOwn(body, "files")) {
-    return { state: UNKNOWN, note: "応答に必要な項目がありません" };
+    return { state: UNKNOWN, note: "応答に files がありません。catch-all の応答の可能性があり、記憶を取得できたとは判断できません" };
   }
   const files = body.files;
   if (!isFilesShape(files)) {
@@ -179,7 +179,7 @@ export function judgeGetResponse(probe, expectedBotId) {
       return { state: UNKNOWN, note: "応答に識別子がありません" };
     }
     if (body.bot_id !== expectedBotId) {
-      return { state: NG, note: "識別子が一致しません" };
+      return { state: NG, note: `識別子が一致しません（応答の bot_id: ${body.bot_id}、自分の bot_id: ${expectedBotId}）` };
     }
     return { state: OK, note: `${count}件 読めた${synced ? `（synced_at ${body.synced_at}）` : "（synced_at 無し）"}` };
   }
@@ -313,6 +313,9 @@ export const CONTRACT_5_1_SCOPE =
 
 
 
+// 利用可否の判断は保存先が持つので、猶予期間は置かない。
+// 手元の最終許可時刻は変更できるため、猶予を許可の根拠にはできない。
+// 通信断では中身を空にせず保留し、明示的な不許可と区別する。
 export const RUN = {
   ALLOW: "allow",  
   BLANK: "blank",  

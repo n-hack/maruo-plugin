@@ -13,7 +13,7 @@ HOOK_INPUT=$(cat 2>/dev/null || true)
 [ -z "$HOOK_INPUT" ] && exit 0
 export HOOK_INPUT
 
-SERVER="https://maruo-skill-server.sam-254.workers.dev"
+SERVER="${MCP_SERVER_URL:-https://maruo-skill-server.sam-254.workers.dev}"
 TOKEN="${MARUO_BOT_TOKEN:-${DISCORD_BOT_TOKEN:-}}"
 [ -z "$TOKEN" ] && exit 0
 export SERVER TOKEN
@@ -40,7 +40,7 @@ req = urllib.request.Request(
     method="POST",
 )
 try:
-    with urllib.request.urlopen(req, timeout=8) as r:
+    with urllib.request.urlopen(req, timeout=4) as r:
         data = r.read().decode("utf-8", "replace")
         res = json.loads(data)   # not JSON -> raises -> pass
 except Exception:

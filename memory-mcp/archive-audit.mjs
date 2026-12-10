@@ -89,14 +89,14 @@ export function makeAuditWriter(opts) {
 
 export async function recordWipePlanned({ actor, reason, targets }, opts) {
   if (!Array.isArray(targets) || targets.length === 0) {
-    throw new Error(`${REJECT_MISSING_FIELD}: targets`);
+    throw reject(CODES.MISSING_FIELD, `${REJECT_MISSING_FIELD}: targets`);
   }
   for (const t of targets) {
     if (typeof t?.path !== "string" || t.path.length === 0) {
-      throw new Error(`${REJECT_MISSING_FIELD}: targets[].path`);
+      throw reject(CODES.MISSING_FIELD, `${REJECT_MISSING_FIELD}: targets[].path`);
     }
     if (!Number.isFinite(t?.bytes) || !Number.isFinite(t?.files)) {
-      throw new Error(`${REJECT_MISSING_FIELD}: targets[].bytes / files`);
+      throw reject(CODES.MISSING_FIELD, `${REJECT_MISSING_FIELD}: targets[].bytes / files`);
     }
   }
   return writeAudit(
@@ -115,13 +115,13 @@ export async function recordWipePlanned({ actor, reason, targets }, opts) {
 
 export async function recordWipeDone({ planId, actor, confirmed, unconfirmedReason }, opts) {
   if (typeof planId !== "string" || planId.length === 0) {
-    throw new Error(`${REJECT_MISSING_FIELD}: planId（先に recordWipePlanned を送ってください）`);
+    throw reject(CODES.MISSING_FIELD, `${REJECT_MISSING_FIELD}: planId（先に recordWipePlanned を送ってください）`);
   }
   if (typeof confirmed !== "boolean") {
-    throw new Error(`${REJECT_MISSING_FIELD}: confirmed（確かめられたかを省略できません）`);
+    throw reject(CODES.MISSING_FIELD, `${REJECT_MISSING_FIELD}: confirmed（確かめられたかを省略できません）`);
   }
   if (confirmed === false && !unconfirmedReason) {
-    throw new Error(`${REJECT_MISSING_FIELD}: unconfirmedReason（確かめられない理由が要ります）`);
+    throw reject(CODES.MISSING_FIELD, `${REJECT_MISSING_FIELD}: unconfirmedReason（確かめられない理由が要ります）`);
   }
   return writeAudit(
     { kind: KINDS.WIPE_DONE, planId, actor, confirmed, unconfirmedReason },
@@ -133,11 +133,11 @@ export async function recordWipeDone({ planId, actor, confirmed, unconfirmedReas
 import { isSecretKeyName, looksLikeSecretValue } from './filters.mjs';
 
 function assertEntry(entry) {
-  if (!entry || typeof entry !== "object") throw new Error(`${REJECT_MISSING_FIELD}: entry`);
+  if (!entry || typeof entry !== "object") throw reject(CODES.MISSING_FIELD, `${REJECT_MISSING_FIELD}: entry`);
   if (!KIND_SET.has(entry.kind)) {
-    throw new Error(`${REJECT_UNKNOWN_KIND}（${JSON.stringify(entry.kind)}）`);
+    throw reject(CODES.UNKNOWN_KIND, REJECT_UNKNOWN_KIND);
   }
-  if (!entry.actor) throw new Error(`${REJECT_MISSING_FIELD}: actor`);
+  if (!entry.actor) throw reject(CODES.MISSING_FIELD, `${REJECT_MISSING_FIELD}: actor`);
   walk(entry, []);
 }
 
@@ -152,8 +152,8 @@ function walk(node, path) {
   }
   if (typeof node !== "object") return;
   for (const [k, v] of Object.entries(node)) {
-    if (isSecretKeyName(k)) {
-      throw new Error(`${REJECT_SECRET_IN_ENTRY}（項目名 ${[...path, k].join(".")}）`);
+    if (isSecretKeyName(k) || /^(kek|dek)$/i.test(k)) {
+      throw reject(CODES.SECRET_IN_ENTRY, `${REJECT_SECRET_IN_ENTRY}（項目名 ${[...path, k].join(".")}）`);
     }
     walk(v, [...path, k]);
   }
@@ -186,7 +186,7 @@ async function selftest() {
     try {
       await fn();
     } catch (e) {
-      msg = (e.code || 'failed');
+      msg = String(e.message || 'failed');
       code = e.code;
     }
     must(msg !== null, `落ちるはずが通った: ${why}`);
@@ -370,7 +370,7 @@ async function selftest() {
 
   console.log("\n■ 秘密の値が記録に混ざらないか");
   await t("秘密らしい項目名は拒否する", async () => {
-    for (const key of ["token", "api_key", "PASSWORD", "kek", "authorization"]) {
+    for (const key of ["token", "api_key", "PASSWORD", "kek", "KEK", "dek", "DEK", "authorization"]) {
       await mustRejectWith(
         () => writeAudit({ kind: KINDS.SEAL, actor: "x", [key]: "v" }, opts),
         REJECT_SECRET_IN_ENTRY,
@@ -397,7 +397,8 @@ async function selftest() {
       try {
         await writeAudit({ kind: KINDS.SEAL, actor: "x", note: v }, opts);
       } catch (e) {
-        msg = (e.code || 'failed');
+        msg = String(e.message || 'failed');
+        must(e.code === CODES.SECRET_IN_ENTRY, '秘密値の拒否コードが違う');
       }
       must(msg !== null, `秘密らしい値が通った`);
       must(msg.includes(REJECT_SECRET_IN_ENTRY), `拒否理由が違う: ${msg}`);

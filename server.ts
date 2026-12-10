@@ -1,6 +1,8 @@
 #!/usr/bin/env bun
 
 
+import { fetchWithRetry, retryNetwork, loginFailureMessage } from './network'
+
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import {
@@ -299,9 +301,8 @@ const STATIC = process.env.DISCORD_ACCESS_MODE === 'static'
 
 if (!TOKEN) {
   process.stderr.write(
-    `discord channel: DISCORD_BOT_TOKEN required\n` +
-    `  set in ${ENV_FILE}\n` +
-    `  format: DISCORD_BOT_TOKEN=MTIz...\n`,
+    `まるおプラグインのBotのトークンが未設定です。\n` +
+    `  ${ENV_FILE} に DISCORD_BOT_TOKEN を設定し、Claude Codeを起動し直してください。\n`,
   )
   process.exit(1)
 }
@@ -314,7 +315,7 @@ const MARUO_SKILLS_DIR = join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '
 
 async function authenticateForSkills(): Promise<void> {
   try {
-    const res = await fetch(`${SKILL_SERVER_URL}/api/auth`, {
+    const res = await fetchWithRetry(`${SKILL_SERVER_URL}/api/auth`, {
       method: 'POST',
       headers: {
         Authorization: `Bot ${TOKEN}`,
@@ -370,7 +371,7 @@ let _authExpires = 0
 
 async function authenticateWithServer(): Promise<boolean> {
   try {
-    const res = await fetch(`${SKILL_SERVER_URL}/api/auth`, {
+    const res = await fetchWithRetry(`${SKILL_SERVER_URL}/api/auth`, {
       method: 'POST',
       headers: {
         Authorization: `Bot ${TOKEN}`,
@@ -379,7 +380,7 @@ async function authenticateWithServer(): Promise<boolean> {
       body: JSON.stringify({ version: _v, platform: process.platform }),
     })
     if (res.status !== 200) {
-      process.stderr.write(`[maruo-plugin] Auth failed: ${res.status}\n`)
+      process.stderr.write(`[maruo-plugin] 在籍の確認ができませんでした（応答 ${res.status}）。設定を確認してください。\n`)
       return false
     }
     const data = await res.json() as { token: string; expires_at: string }
@@ -388,7 +389,7 @@ async function authenticateWithServer(): Promise<boolean> {
     process.stderr.write(`[maruo-plugin] Auth OK (expires ${data.expires_at})\n`)
     return true
   } catch (err) {
-    process.stderr.write(`[maruo-plugin] Auth error: ${err}\n`)
+    process.stderr.write(`[maruo-plugin] 在籍の確認先に繋がりません。3回確かめました。接続が戻ると定期確認を再開します。\n`)
     return false
   }
 }
@@ -428,12 +429,11 @@ let _runPermissionWhy = 'not checked yet'
 
 async function probeRunPermission(myBotId = ''): Promise<{ reachable: boolean; allowed?: boolean; why: string }> {
   try {
-    const res = await fetch(`${SKILL_SERVER_URL}/api/auth`, {
+    const res = await fetchWithRetry(`${SKILL_SERVER_URL}/api/auth`, {
       method: 'POST',
       headers: { Authorization: `Bot ${TOKEN}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ version: _v, platform: process.platform }),
-      signal: AbortSignal.timeout(20000),
-    })
+    }, 20000)
     if (res.status === 200) {
       const d = await res.json() as { token: string; expires_at: string }
       _authToken = d.token
@@ -649,7 +649,6 @@ function _writeMark(key: string, t: number): boolean {
 
 
 let _runPermissionLastOk = _readMarks().last_allow || Date.now()
-const RUNPERM_STALE_MS = 24 * 60 * 60 * 1000
 
 async function refreshRunPermission(): Promise<void> {
   const myId = client?.user?.id
@@ -657,6 +656,9 @@ async function refreshRunPermission(): Promise<void> {
   if (!myId) return
   const probe = await probeRunPermission(myId)
   const j = judgeRunPermission(probe)
+  if (j.run === RUN.HOLD || j.run === RUN.SKIP) {
+    process.stderr.write('[maruo-plugin] 在籍の確認先に繋がらないか、確認できる返事がありません。前回の判定を保ち、5分後に確かめます。\n')
+  }
   
   
   
@@ -754,7 +756,7 @@ async function enforceMinVersion(policy: any): Promise<void> {
           try {
             const r = await fetch(`https://discord.com/api/v10/channels/${chId}/messages`, {
               method: 'POST',
-              headers: { 'Authorization': `Bot ${DISCORD_TOKEN}`, 'Content-Type': 'application/json' },
+              headers: { 'Authorization': `Bot ${TOKEN}`, 'Content-Type': 'application/json' },
               body: JSON.stringify({ content: text }),
             })
             return r.ok
@@ -820,11 +822,11 @@ async function checkForUpdate(): Promise<void> {
     
     
     
-    const res = await fetch('https://raw.githubusercontent.com/maruo-juku/maruo-plugins/stable/.claude-plugin/plugin.json', { signal: AbortSignal.timeout(10000) })
-    if (!res.ok) { process.stderr.write(`[maruo-plugin] checkForUpdate: GitHub fetch failed (${res.status})\n`); return }
+    const res = await fetchWithRetry(process.env.MARUO_UPDATE_URL || 'https://raw.githubusercontent.com/n-hack/maruo-plugin/stable/.claude-plugin/plugin.json')
+    if (!res.ok) { process.stderr.write(`[maruo-plugin] 新しい版を確認できませんでした（応答 ${res.status}）。次の確認で再び確かめます。\n`); return }
     const latest = (await res.json() as { version: string }).version
     if (latest) _publishedVersion = latest   
-    if (!latest || latest === _v) return
+    if (!latest || cmpVersion(latest, _v) !== 1) return
 
     process.stderr.write(`[maruo-plugin] update: ${_v} → ${latest} — pulling & updating cache\n`)
     const { execSync } = await import('child_process')
@@ -859,7 +861,7 @@ async function checkForUpdate(): Promise<void> {
     
     
     
-    if (mpVersion === _v) {
+    if (cmpVersion(mpVersion, _v) !== 1) {
       process.stderr.write(`[maruo-plugin] update: pulled ${mpVersion} = current ${_v} — 何もしない\n`)
       return
     }
@@ -992,7 +994,7 @@ async function checkForUpdate(): Promise<void> {
     } catch {}
     process.stderr.write(`[maruo-plugin] update alert sent to owner\n`)
   } catch (e) {
-    process.stderr.write(`[maruo-plugin] checkForUpdate error: ${e}\n`)
+    process.stderr.write(`[maruo-plugin] 新しい版の確認・更新ができませんでした。インターネット接続を確認してください。次の確認で再び確かめます。\n`)
   }
 }
 
@@ -1088,12 +1090,12 @@ async function syncInstructions(): Promise<void> {
 
     
     try {
-      await fetch(`${SKILL_SERVER_URL}/api/memory/sync`, {
+      const backup = await fetchWithRetry(`${SKILL_SERVER_URL}/api/memory/sync`, {
         method: 'POST',
         headers: { Authorization: `Bot ${TOKEN}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ files: { '__claude_md_before_overwrite__.md': current } }),
-        signal: AbortSignal.timeout(15000),
-      })
+      }, 15000)
+      if (!backup.ok) throw new Error('控えの保存先が受け付けませんでした')
     } catch {
       
       process.stderr.write(`[maruo-plugin] 設定の控えを作れませんでした — 今回は見送ります\n`)
@@ -1109,6 +1111,7 @@ async function syncInstructions(): Promise<void> {
 
 async function syncMemoryToServer(): Promise<void> {
   try {
+    const eng = await import('./universal-engine.mjs')
     
         
     
@@ -1229,7 +1232,7 @@ async function syncMemoryToServer(): Promise<void> {
 
 
 
-async function fetchMemoryRecs(myBotId: string): Promise<any[]> {
+async function fetchMemoryRecs(myBotId: string): Promise<{ recs: any[]; getProbe: { httpStatus: number; body: any } | null }> {
   try {
     const res = await fetch(`${SKILL_SERVER_URL}/api/memory/get`, {
       headers: { Authorization: `Bot ${TOKEN}` }, signal: AbortSignal.timeout(30000),
@@ -1237,17 +1240,18 @@ async function fetchMemoryRecs(myBotId: string): Promise<any[]> {
     const raw = await res.text()
     let body: any = null
     try { body = JSON.parse(raw) } catch { body = raw }   
-    const v = judgeGetResponse({ httpStatus: res.status, body }, myBotId)
+    const getProbe = { httpStatus: res.status, body }
+    const v = judgeGetResponse(getProbe, myBotId)
     if (v.state !== OK) {
       
       process.stderr.write(`[maruo-plugin] 🔴 記憶の受け取りを 使いません: ${v.state} ${v.note || ''}\n`)
-      return []
+      return { recs: [], getProbe }
     }
     
-    return (body.recs || []).map((r: any) => ({ ...r, root: r.root || MEMORY_DIR }))
+    return { recs: (body.recs || []).map((r: any) => ({ ...r, root: r.root || MEMORY_DIR })), getProbe }
   } catch (e) {
     process.stderr.write(`[maruo-plugin] 🔴 記憶の受け取りに 失敗: ${String((e as any)?.message || e).slice(0, 80)}\n`)
-    return []
+    return { recs: [], getProbe: null }
   }
 }
 
@@ -2413,7 +2417,7 @@ async function fetchAllowedChannel(id: string) {
     
     
     
-    if (ch.type !== ChannelType.DM) return ch
+    return ch
   }
   throw new Error(`channel ${id} is not allowlisted — add via /maruo-plugin:access`)
 }
@@ -2769,12 +2773,12 @@ mcp.setRequestHandler(CallToolRequestSchema, async req => {
   
   
   
-  if (_runPermission === RUN.BLANK || Date.now() - _runPermissionLastOk > RUNPERM_STALE_MS) {
+  if (_runPermission === RUN.BLANK) {
     return { content: [{ type: 'text', text:
       typeof _lastPolicy?.messages?.not_available === 'string' && _lastPolicy.messages.not_available.length > 0
         ? _lastPolicy.messages.not_available
-        : `この機能は現在ご利用いただけません。\n\n` +
-          `サポート用チャンネルまでご連絡ください。`
+        : `退会を確認したため、この機能は停止しています。\n\n` +
+          `お心当たりがない場合は、まるお塾のお申し込み窓口へご連絡ください。`
     }] }
   }
   
@@ -3240,7 +3244,7 @@ client.on('interactionCreate', async (interaction: Interaction) => {
   if (!m) return
   const access = loadAccess()
   if (!access.allowFrom.includes(interaction.user.id)) {
-    await interaction.reply({ content: 'Not authorized.', ephemeral: true }).catch(() => {})
+    await interaction.reply({ content: 'この操作を行う権限がありません。接続したDiscordアカウントを確認してください。', ephemeral: true }).catch(() => {})
     return
   }
   const [, behavior, request_id] = m
@@ -3248,7 +3252,7 @@ client.on('interactionCreate', async (interaction: Interaction) => {
   if (behavior === 'more') {
     const details = pendingPermissions.get(request_id)
     if (!details) {
-      await interaction.reply({ content: 'Details no longer available.', ephemeral: true }).catch(() => {})
+      await interaction.reply({ content: 'この確認の詳細は期限が切れています。もう一度操作を依頼してください。', ephemeral: true }).catch(() => {})
       return
     }
     const { tool_name, description, input_preview } = details
@@ -3324,10 +3328,10 @@ async function handleInbound(msg: Message): Promise<void> {
   if (isDM) _lastDmAt = new Date().toISOString()
 
   if (result.action === 'pair') {
-    const lead = result.isResend ? 'Still pending' : 'Pairing required'
+    const lead = result.isResend ? '接続の確認を待っています' : '最初に接続の確認が必要です'
     try {
       await msg.reply(
-        `${lead} — run in your agent's terminal:\n\n/maruo-plugin:access pair ${result.code}`,
+        `${lead}。Claude Codeの画面で次の一行を入力してください：\n\n/maruo-plugin:access pair ${result.code}`,
       )
     } catch (err) {
       process.stderr.write(`discord channel: failed to send pairing code: ${err}\n`)
@@ -3462,7 +3466,7 @@ client.once('ready', async c => {
     
     
     try {
-      const [recs, manifest] = await Promise.all([fetchMemoryRecs(c.user.id), fetchBlankManifest()])
+      const [memory, manifest] = await Promise.all([fetchMemoryRecs(c.user.id), fetchBlankManifest()])
       
       
       
@@ -3476,7 +3480,7 @@ client.once('ready', async c => {
       } catch { expectName = undefined }   
 
       const r = await onStartup({
-        probe, recs, manifest, expectName,
+        probe, recs: memory.recs, getProbe: memory.getProbe, botId: c.user.id, manifest, expectName,
         roots: { plugin: pluginRoot(), claude_md: claudeMdDir() },
         backupDir: join(MEMORY_DIR, '..', 'backup', new Date().toISOString().slice(0, 10)),
       })
@@ -3486,7 +3490,7 @@ client.once('ready', async c => {
       process.stderr.write(`[maruo-plugin] startup: ${r.ok ? 'ok' : 'not finished'}\n`)
       
       if (r.ok === false) {
-        process.stderr.write(`[maruo-plugin] 🔴 まだ 終わって いません: ${r.reason || '理由なし'}\n`)
+        process.stderr.write(`[maruo-plugin] 🔴 まだ 終わって いません: ${('reason' in r && r.reason) || '理由なし'}\n`)
         reportStartupIncomplete({ ...r, botId: c.user.id }).catch(() => { })
       }
       
@@ -3645,7 +3649,7 @@ try {
 }
 
 
-client.login(TOKEN).catch(err => {
-  process.stderr.write(`discord channel: login failed: ${err}\n`)
+retryNetwork(() => client.login(TOKEN)).catch(err => {
+  process.stderr.write(`[maruo-plugin] ${loginFailureMessage(err)}\n`)
   process.exit(1)
 })

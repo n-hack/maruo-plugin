@@ -2,6 +2,11 @@
 import { judgeRunPermission, judgeGetResponse, RUN, OK } from './memory-contract.mjs'
 import { plan, apply, blank } from './restore.mjs'
 
+/**
+ * @param {{probe?: object, getProbe?: object | null, botId?: string, recs?: any[],
+ * manifest?: any[], roots?: Record<string, string>, backupDir?: string,
+ * checks?: any[], dryRun?: boolean, expectName?: string}} options
+ */
 export async function onStartup({
   probe, getProbe, botId, recs = [], manifest = [], roots = {}, backupDir, checks = [], dryRun = false,
   expectName,

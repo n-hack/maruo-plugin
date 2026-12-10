@@ -9,7 +9,7 @@
     },
     "maruo-buzz": {
       "type": "http",
-      "url": "https://maruo-buzz-mcp.sam-254.workers.dev"
+      "url": "${MARUO_BUZZ_URL:-https://maruo-buzz-mcp.sam-254.workers.dev}"
     }
   }
 }

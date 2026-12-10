@@ -282,14 +282,15 @@ async function selftest() {
   await t("負例A: 監査の書き込みが失敗したら復号しない", async () => {
     const env = await seal(kek, secret, aad);
     let decrypted = false;
+    const auditFailure = new Error("監査ログの書き込みに失敗");
     const brokenAudit = async () => {
-      throw new Error("監査ログの書き込みに失敗");
+      throw auditFailure;
     };
     try {
       await open(kek, env, { purpose: "consult", actor: "x" }, brokenAudit);
       decrypted = true;
     } catch (e) {
-      must((e.code || 'failed').includes("監査ログの書き込みに失敗"), `別の理由で落ちた: ${e.code || 'failed'}`);
+      must(e === auditFailure, "監査の失敗以外の理由で落ちた");
     }
     must(decrypted === false, "監査が書けていないのに復号が実行された");
   });

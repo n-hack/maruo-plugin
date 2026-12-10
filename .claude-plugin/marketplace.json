@@ -10,7 +10,8 @@
       "name": "maruo-plugin",
       "description": "まるおプラグイン（まるお式AIエージェントの Discord 連携・スキルつき）",
       "source": "./",
-      "category": "messaging"
+      "category": "messaging",
+      "version": "2.0.61"
     }
   ]
 }
