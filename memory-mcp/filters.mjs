@@ -8,7 +8,7 @@ const DEFAULTS = Object.freeze({
   secret_ext: ['.pem', '.key', '.p12', '.pfx', '.jks', '.keystore', '.asc', '.gpg', '.ppk'],
   secret_name: ['.env', '.netrc', '.npmrc', '.git-credentials', '.pgpass', '.my.cnf',
     'kubeconfig', 'id_rsa', 'id_ed25519', 'id_ecdsa', 'id_dsa'],
-  secret_word: ['secret', 'token', 'credential', 'password', 'passwd', 'apikey',
+  secret_word: ['kek', 'secret', 'token', 'credential', 'password', 'passwd', 'apikey',
     'api_key', 'private_key', 'service_account', 'authorization', 'cookie', 'session'],
   secret_dir: ['.ssh', '.aws', '.docker', '.kube', '.gnupg'],
   skip_dirs: ['.git', 'node_modules'],

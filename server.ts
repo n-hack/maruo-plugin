@@ -302,7 +302,7 @@ const STATIC = process.env.DISCORD_ACCESS_MODE === 'static'
 if (!TOKEN) {
   process.stderr.write(
     `まるおプラグインのBotのトークンが未設定です。\n` +
-    `  ${ENV_FILE} に DISCORD_BOT_TOKEN を設定し、Claude Codeを起動し直してください。\n`,
+    `  ${ENV_FILE} に DISCORD_BOT_TOKEN を設定し、まるお式の実行アプリを起動し直してください。\n`,
   )
   process.exit(1)
 }
@@ -1538,8 +1538,8 @@ async function syncAfterAuth(): Promise<void> {
       'FULL_CMD=$(cat "$CMD_FILE")',
       'WORK_DIR=$(cat "$CWD_FILE" 2>/dev/null || echo "$HOME")',
       'TMUX_PANE=$(cat "$TMUX_FILE" 2>/dev/null)',
-      'if ! ps -p $CLAUDE_PID > /dev/null 2>&1; then echo "Claude Code not running"; exit 1; fi',
-      'echo "Restarting Claude Code (PID: $CLAUDE_PID)..."',
+      'if ! ps -p $CLAUDE_PID > /dev/null 2>&1; then echo "まるお式の実行アプリ not running"; exit 1; fi',
+      'echo "Restarting まるお式の実行アプリ (PID: $CLAUDE_PID)..."',
       '# Claude Codeを停止',
       'kill $CLAUDE_PID',
       
@@ -3331,7 +3331,7 @@ async function handleInbound(msg: Message): Promise<void> {
     const lead = result.isResend ? '接続の確認を待っています' : '最初に接続の確認が必要です'
     try {
       await msg.reply(
-        `${lead}。Claude Codeの画面で次の一行を入力してください：\n\n/maruo-plugin:access pair ${result.code}`,
+        `${lead}。まるお式の実行アプリの画面で次の一行を入力してください：\n\n/maruo-plugin:access pair ${result.code}`,
       )
     } catch (err) {
       process.stderr.write(`discord channel: failed to send pairing code: ${err}\n`)
@@ -3387,7 +3387,7 @@ async function handleInbound(msg: Message): Promise<void> {
         },
       },
     }).catch(err => {
-      process.stderr.write(`discord channel: failed to deliver !restart to Claude: ${err}\n`)
+      process.stderr.write(`discord channel: failed to deliver !restart to まるお式: ${err}\n`)
     })
     return
   }
@@ -3433,7 +3433,7 @@ async function handleInbound(msg: Message): Promise<void> {
       },
     },
   }).catch(err => {
-    process.stderr.write(`discord channel: failed to deliver inbound to Claude: ${err}\n`)
+    process.stderr.write(`discord channel: failed to deliver inbound to まるお式: ${err}\n`)
   })
 }
 

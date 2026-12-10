@@ -179,7 +179,7 @@ describe('通信の打ち直し', () => {
   test('接続失敗と鍵誤りを日本語で分ける', () => {
     expect(loginFailureMessage({ code: 'ENOTFOUND' })).toContain('3回確かめました')
     expect(loginFailureMessage({ code: 'TokenInvalid' })).toContain('Botのトークンと設定を見直し')
-    expect(loginFailureMessage({ code: 'TokenInvalid' })).toContain('Claude Codeを起動し直して')
+    expect(loginFailureMessage({ code: 'TokenInvalid' })).toContain('まるお式の実行アプリを起動し直して')
   })
 })
 

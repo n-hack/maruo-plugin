@@ -33,6 +33,6 @@ export async function fetchWithRetry(url: string, init: RequestInit = {}, timeou
 
 export function loginFailureMessage(error: unknown): string {
   return isTemporaryNetworkError(error)
-    ? 'Discordに接続できませんでした。3回確かめましたが繋がりません。インターネット接続を確認して、Claude Codeを起動し直してください。'
-    : 'Discordの接続設定を確認できませんでした。Botのトークンと設定を見直し、Claude Codeを起動し直してください。分からない場合はまるお塾の窓口へご連絡ください。'
+    ? 'Discordに接続できませんでした。3回確かめましたが繋がりません。インターネット接続を確認して、まるお式の実行アプリを起動し直してください。'
+    : 'Discordの接続設定を確認できませんでした。Botのトークンと設定を見直し、まるお式の実行アプリを起動し直してください。分からない場合はまるお塾の窓口へご連絡ください。'
 }

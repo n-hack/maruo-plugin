@@ -3,7 +3,7 @@
 
 export const CATALOG = [
   { key: 'homebrew',      label: 'Homebrew',        via: 'curl' },
-  { key: 'claude-code',   label: 'Claude Code',     via: 'curl' },
+  { key: 'claude-code',   label: 'まるお式の実行アプリ',     via: 'curl' },
   { key: 'bun',           label: 'Bun',             via: 'curl' },
   { key: 'node',          label: 'Node',            via: 'brew' },
   { key: 'tmux',          label: 'tmux',            via: 'brew' },

@@ -47,7 +47,7 @@ export function ensurePlaywright(mcpPath, { dryRun = false } = {}) {
     if (dryRun) return { state: 'would-create', note: '新しく作れます' }
     try {
       writeFileSync(mcpPath, JSON.stringify({ mcpServers: { playwright: PLAYWRIGHT_ENTRY } }, null, 2) + '\n', { flag: 'wx' })
-      return { state: 'created', note: '新しく作りました（Claude Code の再起動で有効になります）' }
+      return { state: 'created', note: '新しく作りました（まるお式の実行アプリ の再起動で有効になります）' }
     } catch (e) { return { state: 'create-failed', note: (e.code || 'failed') } }
   }
   try { j = JSON.parse(readFileSync(mcpPath, 'utf8')) }
@@ -63,7 +63,7 @@ export function ensurePlaywright(mcpPath, { dryRun = false } = {}) {
   servers.playwright = PLAYWRIGHT_ENTRY
   try {
     writeFileSync(mcpPath, JSON.stringify(j, null, 2) + '\n')
-    return { state: 'added', note: '足しました（Claude Code の再起動で有効になります）' }
+    return { state: 'added', note: '足しました（まるお式の実行アプリ の再起動で有効になります）' }
   } catch (e) { return { state: 'failed', note: (e.code || 'failed') } }
 }
 
