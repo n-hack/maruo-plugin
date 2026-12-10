@@ -92,6 +92,11 @@ return async () => { const result = await probeRunPermission(); await checkForUp
     const config = JSON.parse(readFileSync(new URL('./.mcp.json', import.meta.url), 'utf8'))
     expect(config.mcpServers['maruo-buzz'].url).toBe('${MARUO_BUZZ_URL:-https://maruo-buzz-mcp.sam-254.workers.dev}')
   })
+  test('playwrightはまるお式の置き場で配られる', () => {
+    const config = JSON.parse(readFileSync(new URL('./.mcp.json', import.meta.url), 'utf8'))
+    expect(config.mcpServers.playwright.command).toBe('npx')
+    expect(config.mcpServers.playwright.args).toEqual(['-y', '@playwright/mcp@latest', '--browser', 'chrome', '--user-data-dir', '${HOME}/.maruo/chrome-profile'])
+  })
   test('scope確認は明示的な空指定ならHTTPを呼ばない', async () => {
     const { askScope } = await import('./memory-mcp/scope-gate.mjs')
     let calls = 0

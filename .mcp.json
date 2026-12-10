@@ -10,6 +10,17 @@
     "maruo-buzz": {
       "type": "http",
       "url": "${MARUO_BUZZ_URL:-https://maruo-buzz-mcp.sam-254.workers.dev}"
+    },
+    "playwright": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@playwright/mcp@latest",
+        "--browser",
+        "chrome",
+        "--user-data-dir",
+        "${HOME}/.maruo/chrome-profile"
+      ]
     }
   }
 }
