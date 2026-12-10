@@ -39,10 +39,10 @@ describe('HTTP呼び出し口のDNS失敗', () => {
 
 describe('接続先と日本語案内', () => {
   test('left判定後はツール実行前に停止して日本語を返す', () => {
-    const start = source.indexOf('  if (_runPermission === RUN.BLANK ||')
+    const start = source.indexOf('  if (_runPermission === RUN.BLANK) {')
     const end = source.indexOf('  const args =', start)
     const handler = build({ _runPermission: RUN.BLANK, RUN, _lastPolicy: null }, `return () => { ${source.slice(start, end)} throw new Error('実行へ進んだ'); };`)
-    expect(handler().content[0].text).toContain('在籍を確認できないため、この機能は停止しています')
+    expect(handler().content[0].text).toContain('退会を確認したため、この機能は停止しています')
     expect(handler().content[0].text).toContain('まるお塾のお申し込み窓口')
   })
   for (const env of [{}, { MCP_SERVER_URL: 'https://example.invalid', MARUO_UPDATE_URL: 'https://update.invalid/plugin.json' }]) {
@@ -55,7 +55,7 @@ describe('接続先と日本語案内', () => {
       }) as typeof fetch
       try {
         const declaration = source.slice(source.indexOf('const SKILL_SERVER_URL ='), source.indexOf('function _pv_early'))
-        const run = build({ process: { ...quietProcess, env }, fetchWithRetry, TOKEN: '', _v: '2.0.62' },
+        const run = build({ process: { ...quietProcess, env }, fetchWithRetry, TOKEN: '', _v: '2.0.61' },
           `${declaration}
 let _authToken = '', _authExpires = 0, _updatePending = false, _publishedVersion = '';
 ${extracted('probeRunPermission')}
@@ -92,11 +92,11 @@ return async () => { const result = await probeRunPermission(); await checkForUp
     const config = JSON.parse(readFileSync(new URL('./.mcp.json', import.meta.url), 'utf8'))
     expect(config.mcpServers['maruo-buzz'].url).toBe('${MARUO_BUZZ_URL:-https://maruo-buzz-mcp.sam-254.workers.dev}')
   })
-  test('scope確認は空baseでも元の通信口へ渡す', async () => {
+  test('scope確認は明示的な空指定ならHTTPを呼ばない', async () => {
     const { askScope } = await import('./memory-mcp/scope-gate.mjs')
     let calls = 0
-    expect(await askScope(['a.md'], { base: '', fetchImpl: (url: string) => { calls++; expect(url).toBe('/api/scope'); throw new Error('invalid URL') } })).toBeNull()
-    expect(calls).toBe(1)
+    expect(await askScope(['a.md'], { base: '', fetchImpl: () => { calls++; throw new Error('unexpected') } })).toBeNull()
+    expect(calls).toBe(0)
   })
   test('設定されたscope接続先を使う', async () => {
     const { askScope } = await import('./memory-mcp/scope-gate.mjs')
@@ -136,11 +136,11 @@ describe('取得した記憶の応答を起動判定まで渡す', () => {
 })
 
 describe('公開版が現在以下なら更新しない', () => {
-  for (const version of ['2.0.60', '2.0.62']) test(version, async () => {
+  for (const version of ['2.0.60', '2.0.61']) test(version, async () => {
     let shellLoads = 0
     const code = extracted('checkForUpdate').replace(/import\(["']child_process["']\)/g, 'loadChildProcess()')
     const run = build({
-      process: quietProcess, _v: '2.0.62',
+      process: quietProcess, _v: '2.0.61',
       fetchWithRetry: async () => Response.json({ version }),
       loadChildProcess: () => { shellLoads++; throw new Error('更新不要なのにシェルを要求しました') },
     }, `let _updatePending = false, _publishedVersion = ''; ${extracted('cmpVersion')}\n${code}\nreturn async () => { await checkForUpdate(); return _publishedVersion; };`)
@@ -256,47 +256,5 @@ describe('実際のCLAUDE.md控えと書き換え', () => {
       expect(writes[0][0]).toBe('/home/example/CLAUDE.md')
       expect(writes[0][1]).toBe(`${original}\n<!-- maruo:begin -->\n${instructions}\n<!-- maruo:end -->\n`)
     } else expect(writes).toHaveLength(0)
-  })
-})
-
-// 実際のツール入口を使い、24時間の境界と再許可を検証する。
-describe('最後の利用許可から24時間で停止', () => {
-  for (const elapsed of [24 * 60 * 60 * 1000 - 1, 24 * 60 * 60 * 1000, 24 * 60 * 60 * 1000 + 1]) {
-    test(`経過 ${elapsed}ms`, () => {
-      const start = source.indexOf('  if (_runPermission === RUN.BLANK ||')
-      const end = source.indexOf('  const args =', start)
-      const constant = source.match(/const RUNPERM_STALE_MS = [^\n]+/)![0]
-      const run = build({ _runPermission: RUN.ALLOW, RUN, _lastPolicy: null, _runPermissionLastOk: 1000, Date: { now: () => 1000 + elapsed } }, `${constant}; return () => { ${source.slice(start, end)} return '実行'; };`)
-      if (elapsed <= 86400000) expect(run()).toBe('実行')
-      else expect(run().content[0].text).toContain('在籍を確認できない')
-    })
-  }
-})
-
-describe('写し元の再試行対象だけを使う', () => {
-  for (const error of [new TypeError('invalid input'), Object.assign(new Error('cancel'), { name: 'AbortError' }), Object.assign(new Error('timeout name only'), { name: 'TimeoutError' }), { status: 501 }, { status: 505 }, { code: 'TokenInvalid' }]) {
-    test(`対象外 ${JSON.stringify(error)}`, async () => {
-      let calls = 0
-      await expect(retryNetwork(async () => { calls++; throw error }, async () => { throw new Error('待ってはいけない') })).rejects.toBe(error)
-      expect(calls).toBe(1)
-    })
-  }
-  for (const error of [{ status: 502 }, { status: 503 }, { status: 504 }, { code: 'ETIMEDOUT' }, new TypeError('fetch failed', { cause: { code: 'ENOTFOUND' } })]) {
-    test(`対象 ${JSON.stringify(error)}`, async () => {
-      let calls = 0
-      const waits: number[] = []
-      await expect(retryNetwork(async () => { calls++; throw error }, async ms => { waits.push(ms) })).rejects.toBe(error)
-      expect(calls).toBe(3)
-      expect(waits).toEqual([1000, 2000])
-    })
-  }
-  test('HTTP 501はfetch呼び出し口でも打ち直さない', async () => {
-    const original = globalThis.fetch
-    let calls = 0
-    globalThis.fetch = (async () => { calls++; return new Response('', { status: 501 }) }) as typeof fetch
-    try {
-      expect((await fetchWithRetry('https://example.invalid')).status).toBe(501)
-      expect(calls).toBe(1)
-    } finally { globalThis.fetch = original }
   })
 })

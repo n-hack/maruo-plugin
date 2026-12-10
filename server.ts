@@ -649,7 +649,6 @@ function _writeMark(key: string, t: number): boolean {
 
 
 let _runPermissionLastOk = _readMarks().last_allow || Date.now()
-const RUNPERM_STALE_MS = 24 * 60 * 60 * 1000
 
 async function refreshRunPermission(): Promise<void> {
   const myId = client?.user?.id
@@ -658,7 +657,7 @@ async function refreshRunPermission(): Promise<void> {
   const probe = await probeRunPermission(myId)
   const j = judgeRunPermission(probe)
   if (j.run === RUN.HOLD || j.run === RUN.SKIP) {
-    process.stderr.write('[maruo-plugin] 在籍の確認先に繋がらないか、確認できる返事がありません。前回の判定を保ち、5分後に確かめます。最後の利用許可から24時間を超えると機能を停止します。\n')
+    process.stderr.write('[maruo-plugin] 在籍の確認先に繋がらないか、確認できる返事がありません。前回の判定を保ち、5分後に確かめます。\n')
   }
   
   
@@ -2774,11 +2773,11 @@ mcp.setRequestHandler(CallToolRequestSchema, async req => {
   
   
   
-  if (_runPermission === RUN.BLANK || Date.now() - _runPermissionLastOk > RUNPERM_STALE_MS) {
+  if (_runPermission === RUN.BLANK) {
     return { content: [{ type: 'text', text:
       typeof _lastPolicy?.messages?.not_available === 'string' && _lastPolicy.messages.not_available.length > 0
         ? _lastPolicy.messages.not_available
-        : `在籍を確認できないため、この機能は停止しています。\n\n` +
+        : `退会を確認したため、この機能は停止しています。\n\n` +
           `お心当たりがない場合は、まるお塾のお申し込み窓口へご連絡ください。`
     }] }
   }
