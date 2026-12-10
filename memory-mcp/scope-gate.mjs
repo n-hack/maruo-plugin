@@ -6,7 +6,6 @@ const DEFAULT_BASE = process.env.MCP_SERVER_URL || 'https://maruo-skill-server.s
 
 
 export async function askScope(targets, { base = DEFAULT_BASE, timeoutMs = 8000, fetchImpl } = {}) {
-  if (!base) return null
   const list = (Array.isArray(targets) ? targets : [targets]).filter(x => typeof x === 'string')
   if (!list.length) return null
   const f = fetchImpl || (typeof fetch === 'function' ? fetch : null)

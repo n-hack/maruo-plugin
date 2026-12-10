@@ -4,9 +4,8 @@ const pause = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, m
 export function isTemporaryNetworkError(error: unknown): boolean {
   const e = error as { code?: string | number; status?: number; name?: string; cause?: unknown }
   return !!e && (
-    ['EAI_AGAIN', 'ENOTFOUND', 'ECONNRESET', 'ECONNREFUSED', 'ETIMEDOUT', 'ENETUNREACH', 'EHOSTUNREACH', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET'].includes(String(e.code)) ||
-    e.name === 'TimeoutError' || e.name === 'AbortError' || e.name === 'TypeError' ||
-    (typeof e.status === 'number' && e.status >= 500 && e.status <= 599) ||
+    ['ENOTFOUND', 'ECONNRESET', 'ETIMEDOUT'].includes(String(e.code)) ||
+    [500, 502, 503, 504].includes(e.status as number) ||
     (!!e.cause && e.cause !== error && isTemporaryNetworkError(e.cause))
   )
 }
@@ -23,7 +22,7 @@ export async function retryNetwork<T>(operation: () => Promise<T>, wait = pause)
 export async function fetchWithRetry(url: string, init: RequestInit = {}, timeoutMs = 10000): Promise<Response> {
   return retryNetwork(async () => {
     const response = await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) })
-    if (response.status >= 500 && response.status <= 599) {
+    if ([500, 502, 503, 504].includes(response.status)) {
       await response.body?.cancel()
       throw Object.assign(new Error('確認先が一時的に応答できません'), { status: response.status })
     }

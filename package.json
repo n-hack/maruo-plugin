@@ -1,6 +1,6 @@
 {
   "name": "maruo-plugin",
-  "version": "2.0.61",
+  "version": "2.0.62",
   "type": "module",
   "scripts": {
     "start": "bun install --no-summary && bun server.ts"
@@ -8,6 +8,6 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
     "discord.js": "14.25.0",
-    "zod": "^3.23.0"
+    "zod": "4.3.6"
   }
 }
